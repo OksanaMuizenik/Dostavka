@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#111111" />
+    <meta name="description" content="PWA для управления внутренней доставкой торговых точек" />
+    <title>MT Delivery Control</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <section class="login-screen" id="loginScreen">
+      <form class="login-card" id="loginForm">
+        <div class="login-logo-wrap">
+          <div class="company-logo company-logo-large">
+            <img src="assets/park-cafe-logo.webp" alt="Парк Кафе" />
+          </div>
+        </div>
+        <p class="eyebrow">Вход в смену</p>
+        <h1>Delivery Control</h1>
+        <label>
+          Роль
+          <select id="loginRole">
+            <option value="operator">Оператор</option>
+            <option value="picker">Комплектовщик</option>
+            <option value="warehouse">Управляющий складом</option>
+            <option value="courier">Курьер</option>
+            <option value="locationAdmin">Админ точки</option>
+            <option value="leader">Руководитель</option>
+          </select>
+        </label>
+        <label>
+          Пароль
+          <input id="loginPassword" type="password" autocomplete="current-password" />
+        </label>
+        <button class="primary-button" type="submit">Войти</button>
+        <p class="login-error" id="loginError"></p>
+      </form>
+    </section>
+
+    <div class="app-shell hidden" id="appShell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="company-logo company-logo-small">
+            <img src="assets/park-cafe-logo.webp" alt="Парк Кафе" />
+          </div>
+          <div>
+            <p>Парк Кафе</p>
+            <strong>Delivery</strong>
+          </div>
+        </div>
+
+        <div class="courier-stage" aria-label="Фирменный курьер">
+          <div class="speed-lines"></div>
+          <div class="courier-character courier-idle" id="heroCourier">
+            <div class="cap"></div>
+            <div class="head">
+              <span></span>
+            </div>
+            <div class="body">
+              <div class="collar"></div>
+              <div class="arm left"></div>
+              <div class="arm right"></div>
+              <div class="parcel"></div>
+            </div>
+            <div class="legs">
+              <div></div>
+              <div></div>
+            </div>
+            <div class="shoes">
+              <div></div>
+              <div></div>
+            </div>
+          </div>
+        </div>
+
+        <nav class="nav-tabs" aria-label="Разделы">
+          <button class="nav-tab active" data-view="control">Центр</button>
+          <button class="nav-tab" data-view="dashboard">Dashboard</button>
+          <button class="nav-tab" data-view="history">История</button>
+          <button class="nav-tab" data-view="rules">Правила</button>
+        </nav>
+
+        <div class="role-panel">
+          <label>
+            Роль
+            <select id="roleSelect">
+              <option value="operator">Оператор</option>
+              <option value="picker">Комплектовщик</option>
+              <option value="warehouse">Управляющий складом</option>
+              <option value="courier">Курьер</option>
+              <option value="locationAdmin">Админ точки</option>
+              <option value="leader">Руководитель</option>
+            </select>
+          </label>
+          <button class="ghost-button" id="logoutBtn">Выйти</button>
+          <label id="locationScopeWrap">
+            Точка
+            <select id="locationScope"></select>
+          </label>
+        </div>
+      </aside>
+
+      <main class="workspace">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">Норматив: 1 час 30 минут</p>
+            <h1>Пульт доставки</h1>
+          </div>
+          <div class="top-actions">
+            <div class="date-panel" aria-label="Текущая дата и период данных">
+              <span id="todayLabel">Сегодня</span>
+              <strong id="weekRangeLabel">Текущий день</strong>
+            </div>
+            <div class="shift-message" id="shiftMessage" aria-label="Напутствие смене"></div>
+            <button class="ghost-button" id="seedDemoBtn" title="Обновить демо-данные">Demo</button>
+            <button class="ghost-button" id="resetBtn" title="Очистить локальные данные">Reset</button>
+          </div>
+        </header>
+
+        <section class="view active" id="controlView">
+          <section class="panel password-panel" id="passwordPanel">
+            <div class="column-head">
+              <h2>Пароли ролей</h2>
+              <span>настраивает руководитель</span>
+            </div>
+            <form class="password-grid" id="passwordForm"></form>
+          </section>
+
+          <section class="quick-create panel" id="createOrderPanel">
+            <div>
+              <p class="eyebrow">Новый заказ</p>
+              <h2>Создать заказ</h2>
+            </div>
+            <form id="createOrderForm" class="create-form">
+              <select id="newOrderLocation" aria-label="Торговая точка"></select>
+              <label class="inline-field">
+                Накладные
+                <input id="newOrderInvoiceCount" type="number" min="1" step="1" value="1" inputmode="numeric" aria-label="Количество выбитых накладных" />
+              </label>
+              <label class="deferred-field">
+                <input id="deferOrderToggle" type="checkbox" />
+                Отложенный заказ
+              </label>
+              <label class="inline-field hidden" id="deferredStartWrap">
+                Запуск завтра
+                <input id="deferredStartTime" type="time" value="08:00" aria-label="Время запуска отложенного заказа" />
+              </label>
+              <button type="submit" class="primary-button">Создать заказ</button>
+            </form>
+          </section>
+
+          <section class="kpi-strip" id="kpiStrip"></section>
+
+          <section class="panel received-orders-panel" id="receivedOrdersPanel">
+            <div class="column-head">
+              <h2>Полученные заказы</h2>
+              <span id="receivedOrdersCount">0</span>
+            </div>
+            <div class="received-order-list" id="receivedOrdersList"></div>
+          </section>
+
+          <section class="panel picked-orders-panel" id="pickedOrdersPanel">
+            <div class="column-head">
+              <h2>Собранные заказы</h2>
+              <span id="pickedOrdersCount">0</span>
+            </div>
+            <div class="picked-order-list" id="pickedOrdersList"></div>
+          </section>
+
+          <section class="board">
+            <article class="column">
+              <div class="column-head">
+                <h2>Новые заказы</h2>
+                <span id="newOrdersCount">0</span>
+              </div>
+              <div class="warehouse-tools" id="warehouseTools">
+                <label>
+                  Курьер
+                  <select id="courierSelect"></select>
+                </label>
+                <label>
+                  Фамилия курьера сегодня обязательно
+                  <input id="courierNameInput" type="text" placeholder="Например: Иванов" autocomplete="off" required />
+                </label>
+                <div class="selection-chip" id="selectionHint">Будут все</div>
+                <button class="primary-button" id="createRunBtn">Собрать рейс</button>
+              </div>
+              <div class="order-list" id="newOrdersList"></div>
+            </article>
+
+            <article class="column column-wide">
+              <div class="column-head">
+                <h2>Активные рейсы</h2>
+                <span id="activeRunsCount">0</span>
+              </div>
+              <div class="run-list" id="activeRunsList"></div>
+            </article>
+
+            <article class="column">
+              <div class="column-head">
+                <h2>Завершенные</h2>
+                <span id="completedRunsCount">0</span>
+              </div>
+              <div class="history-filter">
+                <label>
+                  Курьер
+                  <select id="completedCourierFilter"></select>
+                </label>
+                <label>
+                  Точка
+                  <select id="completedLocationFilter"></select>
+                </label>
+              </div>
+              <div class="run-list compact" id="completedRunsList"></div>
+            </article>
+          </section>
+        </section>
+
+        <section class="view" id="dashboardView">
+          <section class="dashboard-grid" id="dashboardGrid"></section>
+          <section class="panel bonus-panel">
+            <div class="column-head">
+              <h2>Премии за день</h2>
+              <span>люди</span>
+            </div>
+            <div class="bonus-stats" id="bonusStats"></div>
+          </section>
+          <section class="panel">
+            <div class="column-head">
+              <h2>Эффективность рейса</h2>
+              <span>100 минус просрочки и замечания</span>
+            </div>
+            <div class="courier-stats" id="courierStats"></div>
+          </section>
+        </section>
+
+        <section class="view" id="historyView">
+          <div class="period-switch" aria-label="Период истории">
+            <button class="period-button active" data-history-period="today">Сегодня</button>
+            <button class="period-button" data-history-period="week">Неделя</button>
+          </div>
+          <section class="history-layout">
+            <article class="panel">
+              <div class="column-head">
+                <h2 id="historyTitle">История операций</h2>
+                <span id="runHistoryCount">0</span>
+              </div>
+              <div class="history-list" id="runHistory"></div>
+            </article>
+          </section>
+        </section>
+
+        <section class="view" id="rulesView">
+          <section class="rules-hero panel">
+            <p class="eyebrow">Основные правила и принципы работы</p>
+            <h2>Один экран, одна смена, один понятный темп</h2>
+            <p>Приложение нужно не для контроля ради контроля. Оператор и руководитель работают с полной компьютерной панелью, а склад, сборщик, курьер и администратор точки получают быстрый мобильный интерфейс для работы в полях.</p>
+          </section>
+
+          <section class="rules-grid">
+            <article class="rule-card">
+              <span>1</span>
+              <h3>Оператор выбивает заказ сразу</h3>
+              <p>Выберите точку и количество накладных в момент создания заказа. С этого момента стартуют общий таймер и таймер сборки.</p>
+              <strong>Почему важно: потерянные минуты в начале потом невозможно честно догнать.</strong>
+            </article>
+            <article class="rule-card">
+              <span>2</span>
+              <h3>Сборщик указывает фамилию и места</h3>
+              <p>Перед нажатием «Заказ собран» укажите фамилию сборщика и количество мест: ящики, бутыль 19 л, коробка рожков.</p>
+              <strong>Почему важно: курьер видит состав рейса и не забывает нужные места.</strong>
+            </article>
+            <article class="rule-card">
+              <span>3</span>
+              <h3>Сборка должна уложиться в 15 минут</h3>
+              <p>Таймер сборки идет автоматически с момента выбития заказа. Просрочка влияет на эффективность сборщика и рейса.</p>
+              <strong>Почему важно: быстрый старт склада держит весь рейс в нормативе.</strong>
+            </article>
+            <article class="rule-card">
+              <span>4</span>
+              <h3>Рейс собирается вручную управляющим</h3>
+              <p>Управляющий сам выбирает, какие готовые заказы объединить, назначает курьера, указывает его фамилию на смену и порядок точек.</p>
+              <strong>Почему важно: маршрут должен быть осознанным, а не случайным.</strong>
+            </article>
+            <article class="rule-card">
+              <span>5</span>
+              <h3>Один рейс — один сборщик</h3>
+              <p>В один рейс нельзя смешивать заказы разных сборщиков. Если выбраны разные сборщики, приложение не даст собрать рейс.</p>
+              <strong>Почему важно: так понятнее ответственность за состав заказа.</strong>
+            </article>
+            <article class="rule-card">
+              <span>6</span>
+              <h3>После сборки рейс отправляется за 5 минут</h3>
+              <p>Показатель «Ожидание отправки» считает время от «Заказ собран» до «Отправлен со склада».</p>
+              <strong>Почему важно: готовый заказ не должен лежать на складе без движения.</strong>
+            </article>
+            <article class="rule-card">
+              <span>7</span>
+              <h3>Доставка должна уложиться в 1 час 30 минут</h3>
+              <p>Общий норматив считается от выбития заказа до получения на точке. Курьер видит только отправленные со склада рейсы и проверяет количество мест.</p>
+              <strong>Почему важно: точка видит не этапы, а итоговое ожидание товара.</strong>
+            </article>
+            <article class="rule-card">
+              <span>8</span>
+              <h3>Администратор принимает честно</h3>
+              <p>Если все пришло правильно, нажмите «Доставлен на точку». Если не хватает мест или состав неверный, выберите «Получен не полностью» и напишите комментарий.</p>
+              <strong>Почему важно: замечания влияют на бонусы и эффективность.</strong>
+            </article>
+            <article class="rule-card">
+              <span>9</span>
+              <h3>Возврат курьера — максимум 20 минут</h3>
+              <p>Если возврат просрочен, управляющий обязан указать комментарий. В 20:00 забытые возвраты закрываются автоматически.</p>
+              <strong>Почему важно: свободный курьер должен быть виден системе.</strong>
+            </article>
+            <article class="rule-card">
+              <span>10</span>
+              <h3>История нужна кратко</h3>
+              <p>В истории хранится перечень сделанных рейсов за сегодня или неделю, без лишней ленты событий.</p>
+              <strong>Почему важно: руководитель быстро видит результат смены.</strong>
+            </article>
+          </section>
+        </section>
+      </main>
+    </div>
+
+    <template id="emptyTemplate">
+      <div class="empty-state">
+        <div class="empty-icon">MT</div>
+        <p>Пока пусто</p>
+      </div>
+    </template>
+
+    <script src="app.js" type="module"></script>
+  </body>
+</html>

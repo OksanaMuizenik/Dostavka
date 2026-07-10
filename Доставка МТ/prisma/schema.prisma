@@ -1,0 +1,171 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  OPERATOR
+  PICKER
+  WAREHOUSE_MANAGER
+  COURIER
+  LOCATION_ADMIN
+  LEADER
+}
+
+enum PickingStatus {
+  NEW
+  PICKING
+  PICKED
+}
+
+enum OrderStatus {
+  CREATED
+  SHIPPED
+  DELIVERED
+  COMPLETED
+  CANCELED
+}
+
+enum DeliveryRunStatus {
+  PREPARING
+  WAITING_FOR_DISPATCH
+  IN_TRANSIT
+  ALL_DELIVERIES_DONE
+  RETURNING_TO_WAREHOUSE
+  AT_WAREHOUSE
+  CANCELED
+}
+
+model User {
+  id         String   @id @default(cuid())
+  role       UserRole
+  locationId String?
+  location   Location? @relation(fields: [locationId], references: [id])
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  orderStatusHistory OrderStatusHistory[]
+  runStatusHistory   RunStatusHistory[]
+}
+
+model Location {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users  User[]
+  orders Order[]
+}
+
+model Courier {
+  id        String   @id @default(cuid())
+  number    Int      @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  deliveryRuns DeliveryRun[]
+  orders       Order[]
+  bonuses      Bonus[]
+}
+
+model DeliveryRun {
+  id              String            @id @default(cuid())
+  number          Int               @unique
+  status          DeliveryRunStatus @default(PREPARING)
+  courierId       String
+  courier         Courier           @relation(fields: [courierId], references: [id])
+  route           Json
+  createdAt       DateTime          @default(now())
+  sentAt          DateTime?
+  allDeliveredAt  DateTime?
+  returnStartedAt DateTime?
+  returnComment   String?
+  returnCommentAt DateTime?
+  completedAt     DateTime?
+  canceledAt      DateTime?
+  updatedAt       DateTime          @updatedAt
+
+  orders        Order[]
+  statusHistory RunStatusHistory[]
+
+  @@index([status])
+  @@index([courierId, status])
+}
+
+model Order {
+  id          String       @id @default(cuid())
+  number      Int          @unique
+  invoiceCount Int         @default(1)
+  pickingStatus PickingStatus @default(NEW)
+  pickingStartedAt DateTime?
+  pickedAt     DateTime?
+  packageCounts Json?
+  fulfillmentIssue Boolean @default(false)
+  fulfillmentIssueComment String?
+  fulfillmentIssueAt DateTime?
+  status      OrderStatus  @default(CREATED)
+  locationId  String
+  location    Location     @relation(fields: [locationId], references: [id])
+  runId       String?
+  run         DeliveryRun? @relation(fields: [runId], references: [id])
+  courierId   String?
+  courier     Courier?     @relation(fields: [courierId], references: [id])
+  routeIndex  Int?
+  createdAt   DateTime     @default(now())
+  shippedAt   DateTime?
+  deliveredAt DateTime?
+  completedAt DateTime?
+  canceledAt  DateTime?
+  updatedAt   DateTime     @updatedAt
+
+  bonus         Bonus?
+  statusHistory OrderStatusHistory[]
+
+  @@index([status])
+  @@index([locationId, status])
+  @@index([runId, routeIndex])
+}
+
+model Bonus {
+  id        String   @id @default(cuid())
+  orderId   String   @unique
+  order     Order    @relation(fields: [orderId], references: [id])
+  courierId String
+  courier   Courier  @relation(fields: [courierId], references: [id])
+  amount    Decimal  @db.Decimal(10, 2)
+  reason    String
+  createdAt DateTime @default(now())
+
+  @@index([courierId, createdAt])
+}
+
+model OrderStatusHistory {
+  id        String      @id @default(cuid())
+  orderId   String
+  order     Order       @relation(fields: [orderId], references: [id])
+  status    OrderStatus
+  actorId   String?
+  actor     User?       @relation(fields: [actorId], references: [id])
+  createdAt DateTime    @default(now())
+
+  @@index([orderId, createdAt])
+}
+
+model RunStatusHistory {
+  id        String            @id @default(cuid())
+  runId     String
+  run       DeliveryRun       @relation(fields: [runId], references: [id])
+  status    DeliveryRunStatus
+  actorId   String?
+  actor     User?             @relation(fields: [actorId], references: [id])
+  createdAt DateTime          @default(now())
+
+  @@index([runId, createdAt])
+}

@@ -1,0 +1,18 @@
+{
+  "name": "Парк Кафе Delivery Control",
+  "short_name": "Парк Кафе",
+  "description": "Внутренняя система управления доставкой торговых точек",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6f4ed",
+  "theme_color": "#111111",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
